@@ -1,3 +1,4 @@
+import numpy as np
 import torch
 from torch import nn
 import torch.nn.functional as F
@@ -51,6 +52,9 @@ class Method_GCN(method, nn.Module):
         self.dropout = dropout
 
         self.loss_history = []
+        self.train_acc_history = []
+        self.val_loss_history = []
+        self.val_acc_history = []
 
     def forward(self, x, adj):
 
@@ -65,7 +69,7 @@ class Method_GCN(method, nn.Module):
 
         return x
     
-    def fit(self, X, adj, y, idx_train):
+    def fit(self, X, adj, y, idx_train, idx_val):
 
         optimizer = torch.optim.Adam(
             self.parameters(),
@@ -76,6 +80,9 @@ class Method_GCN(method, nn.Module):
         loss_function = nn.CrossEntropyLoss()
 
         self.loss_history = []
+        self.train_acc_history = []
+        self.val_loss_history = []
+        self.val_acc_history = []
 
         for epoch in range(self.max_epoch):
 
@@ -93,8 +100,40 @@ class Method_GCN(method, nn.Module):
             loss.backward()
             optimizer.step()
 
+            # Evaluation
+            self.eval()
+
+            with torch.no_grad():
+
+                logits = self.forward(X, adj)
+
+                train_acc = (
+                    logits[idx_train].argmax(dim=1)
+                    == y[idx_train]
+                ).float().mean().item()
+
+                val_loss = loss_function(
+                    logits[idx_val], y[idx_val]
+                )
+
+                val_acc = (
+                    logits[idx_val].argmax(dim=1)
+                    == y[idx_val]
+                ).float().mean().item()
+
+            # Store results
             self.loss_history.append(loss.item())
-            print(f"Epoch {epoch + 1}/{self.max_epoch}: Loss={loss.item():.4f}")
+            self.train_acc_history.append(train_acc)
+            self.val_loss_history.append(val_loss.item())
+            self.val_acc_history.append(val_acc)
+
+            print(
+                f"Epoch {epoch + 1}/{self.max_epoch}: "
+                f"Loss={loss.item():.4f}, "
+                f"Train Accuracy={train_acc:.4f}, "
+                f"Val Loss={val_loss.item():.4f}, "
+                f"Val Accuracy={val_acc:.4f}"
+            )
 
     def test(self, X, adj, idx_test):
 
@@ -119,11 +158,12 @@ class Method_GCN(method, nn.Module):
 
         # Extract dataset partitions
         idx_train = self.data["train_test_val"]["idx_train"]
+        idx_val = self.data["train_test_val"]["idx_val"]
         idx_test = self.data["train_test_val"]["idx_test"]
 
         print("--start training...")
 
-        self.fit(X, adj, y, idx_train)
+        self.fit(X, adj, y, idx_train, idx_val)
 
         print("--start testing...")
 
@@ -133,4 +173,7 @@ class Method_GCN(method, nn.Module):
             "pred_y": pred_y,
             "true_y": y[idx_test].cpu().numpy(),
             "train_loss": self.loss_history,
+            "train_acc": self.train_acc_history,
+            "val_loss": self.val_loss_history,
+            "val_acc": self.val_acc_history
         }

@@ -7,7 +7,8 @@ from sklearn.metrics import (
     accuracy_score,
     precision_score,
     recall_score,
-    f1_score
+    f1_score,
+    classification_report
 )
 
 from local_code.stage_5_code.Dataset_Loader_Node_Classification import Dataset_Loader
@@ -86,6 +87,18 @@ for dataset_name in datasets:
         true_y, pred_y, average="macro", zero_division=0
     )
 
+    print("\nFinal Evaluation Results")
+    print(f"Dataset: {dataset_name}")
+    print(f"Accuracy: {accuracy:.4f}")
+    print(f"Precision: {precision:.4f}")
+    print(f"Recall: {recall:.4f}")
+    print(f"F1 Score: {f1:.4f}")
+
+    print("\nClassification Report")
+    print(classification_report(
+        true_y, pred_y, zero_division=0
+    ))
+
     # Store evaluation results
     all_results[dataset_name] = {
         "accuracy": accuracy,
@@ -102,6 +115,8 @@ for dataset_name in datasets:
     plt.plot(epochs, results["train_loss"],
              label="Training Loss")
 
+    plt.plot(epochs, results["val_loss"],
+             label="Validation Loss")
 
     plt.xlabel("Epoch")
     plt.ylabel("Loss")
@@ -116,6 +131,30 @@ for dataset_name in datasets:
     )
 
     plt.close()
+
+    # Accuracy learning curve
+    plt.figure(figsize=(8, 5))
+
+    plt.plot(epochs, results["train_acc"],
+             label="Training Accuracy")
+
+    plt.plot(epochs, results["val_acc"],
+             label="Validation Accuracy")
+
+    plt.xlabel("Epoch")
+    plt.ylabel("Accuracy")
+    plt.title(f"{dataset_name} - Accuracy Learning Curve")
+    plt.legend()
+    plt.grid(True)
+    plt.tight_layout()
+
+    plt.savefig(
+        f"{save_dir}/{dataset_name}_accuracy.png",
+        dpi=300
+    )
+
+    plt.close()
+
 
 # Final comparison of all datasets
 print("\n" + "=" * 65)
